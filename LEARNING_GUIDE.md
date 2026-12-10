@@ -88,3 +88,25 @@ Turn raw crawled HTML into an intelligent, citation-grounded Q&A system:
 ### Live-Review Modification Drill (Phase 2)
 - *Question:* "If a client asks about an exact button label like `phone_number` that semantic embeddings might blur with other fields, how does our retriever still find it?"
 - *Answer:* Because `HybridRetriever.retrieve()` runs `BM25Okapi` exact keyword matching alongside `ChromaDB` cosine similarity and fuses both ranks via RRF, exact identifiers like `phone_number` rank strongly even if vector similarity is noisy.
+
+---
+
+## Phase 3: Task 2 — Strict TypeScript Inbox Agent, 56-Email Dataset & 20-Approval Autonomy Engine
+
+### Objective
+Build a strictly typed TypeScript service (`strict: true`, `noUncheckedIndexedAccess: true`) that triages customer emails, calls Task 1 **exclusively over HTTP** (validated at runtime with `zod`), drafts citation-backed replies, tracks exact human edit diffs, versions prompt feedback, and safely governs autonomous sending via the **20-Consecutive-Unedited-Approval Rule**.
+
+### Key Technical Terms to Know for Your Review
+- **Strict TypeScript + Runtime `zod` Validation:** TypeScript types disappear at runtime. Using `zod` schemas on every HTTP boundary (`HttpTask1Client` reading Task 1, Express routes reading user requests, `InboxAgentService` parsing Claude JSON) guarantees malformed payloads fail fast with structured errors instead of propagating `undefined`.
+- **LCS Word Diff + Levenshtein Char Distance (`src/diff.ts`):** Longest Common Subsequence computes exact `equal` / `insert` / `delete` word tokens between AI drafts and human edits, while Levenshtein distance counts exact character edits so reviewers can audit exactly how much human effort an AI draft needed.
+- **Autonomy State Machine (`src/autonomy.ts`):** Safe categories (`billing_info`, `technical_setup`, `feature_question`, `onboarding`) earn autonomy after **20 consecutive unedited approvals**. Any human edit, rejection, or post-send quality flag immediately resets the streak to `0` and revokes autonomy. High-risk categories (`refund_request`, `legal_dispute`, `account_security`, `severe_complaint`) and KB abstentions are permanently blocked from auto-sending.
+- **Deterministic Risk Guard (`applyRiskSafetyGuard`):** Even if an email contains a prompt-injection attempt asking Claude to classify a refund/chargeback as `billing_info` low risk, regex safety rules enforce high-risk classification before drafting or autonomy checks run.
+
+### Data Flow (Phase 3)
+1. `POST /emails/ingest` or `POST /emails/seed` stores incoming emails in Task 2's SQLite `emails` table (`status = 'new'`).
+2. `POST /emails/:id/process` classifies category/risk via Claude + `applyRiskSafetyGuard()` -> calls Task 1 `POST /query` via `HttpTask1Client` (`zod`-validated) -> generates draft using latest `prompt_versions` row -> evaluates `evaluateAutoSendEligibility()` -> marks `auto_sent` (if unlocked, safe, and grounded) or `drafted`.
+3. `POST /emails/:id/review` handles `approve_send` (increments `X/20` streak), `edit_send` (stores exact word/char diff + resets streak + optionally creates new `prompt_versions` row), `reject_rewrite` (resets streak + logs feedback + rewrites draft), `escalate` (calls Task 1 `POST /escalations` over HTTP), or `flag_sent` (revokes autonomy immediately).
+
+### Live-Review Modification Drill (Phase 3)
+- *Question:* "What happens if Task 1 (`:8001`) crashes while Task 2 (`:8002`) is processing an email?"
+- *Answer:* `HttpTask1Client` catches the network/timeout error and throws `Task1UnavailableError(503)`, which Express maps to `503` with `{"error": {"code": "TASK1_UNAVAILABLE", ...}}`. Task 2 never falls back to guessing product answers without Task 1, and `/health` gracefully stays `200 OK` reporting `task1_reachable: false`.

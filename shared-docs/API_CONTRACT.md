@@ -247,8 +247,25 @@ When retrieved chunks do not contain verifiable evidence for the question (or on
 
 ---
 
-## 4. Health Contract for Task 2 & Task 3
+## 4. Task 2 REST API Contract (`http://localhost:8002`)
 
-Both `task2-inbox-agent` (`:8002`) and `task3-meeting-to-scope` (`:8003`) MUST implement:
-- `GET /health` returning `200 OK` with `{ "status": "ok", "service": "<name>", "task1_reachable": true|false, "timestamp": "..." }`.
-- Full endpoint schemas for Task 2 and Task 3 will be appended to this document in **Phase 3** and **Phase 4** respectively.
+Task 2 communicates with Task 1 **exclusively via HTTP** using `TASK1_API_URL` (`zod`-validated).
+
+- **`GET /health`**: Returns `{ status: "ok", service: "task2-inbox-agent", task1_reachable, task1_error, stats: { total_emails, by_status, autonomy_threshold, unlocked_categories }, timestamp }`.
+- **`POST /emails/seed`**: Seeds the 56-email dataset (`?split=dev|held_out|all`). Idempotent via `external_id`.
+- **`POST /emails/ingest`**: Ingests `{ emails: [...], auto_process?: boolean }`.
+- **`GET /emails`**: Lists emails (`?status=&category=&risk_level=&split=&q=&limit=&offset=`).
+- **`GET /emails/:emailId`**: Returns `{ email, drafts, reviews, autonomy_state }`.
+- **`POST /emails/:emailId/process`**: Classifies intent + risk, queries Task 1 `POST /query`, generates grounded draft, and auto-sends ONLY if `autonomy_unlocked` (`20/20`), low/medium risk, non-high-risk category, and Task 1 did not abstain.
+- **`POST /emails/:emailId/review`**: Executes human review action `{ action: "approve_send" | "edit_send" | "reject_rewrite" | "escalate" | "flag_sent", reviewer_name, final_text?, feedback_note?, save_feedback_prompt?, model? }`, storing exact word/char diffs, prompt versions, Task 1 escalations, and autonomy transitions.
+- **`GET /autonomy`**: Returns `{ threshold: 20, categories: [...] }`.
+- **`POST /autonomy/:category/revoke`**: Manually revokes autonomous sending for a category `{ reason }`.
+- **`GET /prompts`**: Lists versioned drafting system prompts and human feedback guidelines.
+
+---
+
+## 5. Health Contract for Task 3
+
+`task3-meeting-to-scope` (`:8003`) MUST implement:
+- `GET /health` returning `200 OK` with `{ "status": "ok", "service": "task3-meeting-to-scope", "task1_reachable": true|false, "timestamp": "..." }`.
+- Full endpoint schemas for Task 3 will be appended to this document in **Phase 4**.
