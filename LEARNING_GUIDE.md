@@ -35,3 +35,29 @@ Before writing any AI logic, we locked down **strict service boundaries** and a 
 ### Live-Review Modification Drill (Phase 0)
 - *Question:* "How would you add a 4th microservice (e.g., Billing Service on port 8004) to `run.py`?"
 - *Answer:* Add a `ServiceSpec` entry in `build_service_specs()`, add its launch command rule in `build_launch_command()`, and document its `/health` endpoint in `shared-docs/API_CONTRACT.md`.
+
+---
+
+## Phase 1: Task 1 Core — Polite Sitemap Crawler, HTML Parser & Incremental Sync Engine
+
+### Objective
+Build the ingestion backbone of the Knowledge Brain: discover all support articles from Brilliant Directories' XML sitemap, crawl politely without overloading the target server, extract clean section-structured text and screenshot metadata, and perform **daily incremental synchronization** (insert new, update modified, skip unchanged, soft-delete removed).
+
+### Key Technical Terms to Know for Your Review
+- **Exponential Backoff with Jitter:** When an HTTP request fails transiently (`429 Too Many Requests`, `5xx`, or timeout), wait `base * 2^attempt + small_random_jitter` (or obey `Retry-After`) before retrying. Adding jitter prevents multiple workers from retrying in lockstep ("thundering herd").
+- **Conditional HTTP Requests (`ETag` / `Last-Modified` -> `304 Not Modified`):** Sending `If-None-Match` and `If-Modified-Since` headers lets the server reply with an empty `304` when nothing changed, saving bandwidth and skipping HTML parsing.
+- **Content Hashing (`SHA-256`):** Computing a deterministic hash over normalized article title, category, sections, and image URLs. If wrapper HTML (ad banners, timestamps, script tags) changes without altering article meaning, the hash stays identical so we avoid costly re-indexing.
+- **Idempotency & Checkpointing:** Recording each processed URL in `crawl_checkpoints` (`job_id, url, outcome`). If a crawl crashes mid-run and resumes with `resume_job_id`, completed URLs are skipped and counters are recomputed from checkpoints without double-counting.
+- **Soft Deletion (`status = 'deleted'`):** Instead of hard-deleting rows (which would break historical citations or audit trails), articles removed from the full sitemap are marked `status = 'deleted'` and excluded from active queries and retrieval. Crucially, **bounded runs (`max_articles` set)** never soft-delete articles outside the slice.
+
+### Data Flow (Phase 1)
+1. `POST /crawl/sync` creates a `crawl_jobs` row (`status = 'running'`) and schedules `CrawlerEngine.run_sync()`.
+2. `fetch_sitemap_entries()` parses `<urlset>` or recursive `<sitemapindex>` XML into deduplicated article `SitemapEntry` records.
+3. Bounded concurrency (`asyncio.Semaphore`) + `PoliteRateLimiter` paces `fetch_with_backoff()` requests.
+4. `parse_article_html()` strips navigation/scripts/vote widgets, extracts heading-anchored sections and image metadata (`image_url`, `alt_text`, `surrounding_text`), and computes `content_hash`.
+5. `KnowledgeDatabase.upsert_article()` classifies each URL as `new`, `modified`, or `unchanged`, updates `articles`, and checkpoints into `crawl_checkpoints`.
+6. On full-sitemap runs (`max_articles is None`), `soft_delete_missing_articles()` marks any active URL missing from the sitemap as `deleted`.
+
+### Live-Review Modification Drill (Phase 1)
+- *Question:* "What happens if someone runs a test crawl with `max_articles=5` after we already indexed 300 articles—will it soft-delete the other 295?"
+- *Answer:* No. In `CrawlerEngine.run_sync()`, `soft_delete_missing_articles()` is guarded by `if max_articles is None:`, so partial/bounded test runs never mark unseen articles as deleted.
