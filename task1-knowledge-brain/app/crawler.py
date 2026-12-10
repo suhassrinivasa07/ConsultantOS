@@ -6,15 +6,19 @@ import asyncio
 import random
 import time
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import datetime, timezone
 
 import httpx
 
+from app.chunker import build_article_chunks
 from app.config import Settings
-from app.db import KnowledgeDatabase
+from app.db import KnowledgeDatabase, make_article_id
 from app.models import SitemapEntry
 from app.parser import parse_article_html
+from app.retriever import HybridRetriever
 from app.sitemap import fetch_sitemap_entries
+from app.vision import ScreenshotAnalyzer
 
 RETRYABLE_STATUS_CODES = {429, 500, 502, 503, 504}
 DEFAULT_USER_AGENT = "AI-Tech-Consultant-KnowledgeBrain/1.0 (+polite-crawler)"
@@ -96,11 +100,15 @@ class CrawlerEngine:
         db: KnowledgeDatabase,
         settings: Settings,
         *,
+        vision_analyzer: ScreenshotAnalyzer | None = None,
+        retriever: HybridRetriever | None = None,
         client_factory: Callable[[], httpx.AsyncClient] | None = None,
         base_backoff_seconds: float = 0.5,
     ) -> None:
         self.db = db
         self.settings = settings
+        self.vision_analyzer = vision_analyzer
+        self.retriever = retriever
         self._client_factory = client_factory
         self._base_backoff_seconds = base_backoff_seconds
         self.rate_limiter = PoliteRateLimiter(settings.crawl_delay_seconds)
@@ -140,6 +148,7 @@ class CrawlerEngine:
         *,
         max_articles: int | None = None,
         force_reindex: bool = False,
+        analyze_images: bool = True,
         resume_job_id: str | None = None,
     ) -> None:
         """Execute sitemap parsing, bounded/full crawling, checkpointing, and soft-deletion."""
@@ -169,6 +178,7 @@ class CrawlerEngine:
                             job_id,
                             entry,
                             force_reindex=force_reindex,
+                            analyze_images=analyze_images,
                         )
                     )
                     for entry in pending_entries
@@ -180,7 +190,10 @@ class CrawlerEngine:
                 soft_deleted = 0
                 if max_articles is None:
                     sitemap_urls = {entry.url for entry in all_entries}
-                    soft_deleted = await self.db.soft_delete_missing_articles(sitemap_urls)
+                    deleted_ids = await self.db.soft_delete_missing_article_ids(sitemap_urls)
+                    soft_deleted = len(deleted_ids)
+                    if deleted_ids and self.retriever is not None:
+                        await self.retriever.remove_articles(deleted_ids)
 
                 await self.db.finish_crawl_job(
                     job_id,
@@ -202,8 +215,9 @@ class CrawlerEngine:
         entry: SitemapEntry,
         *,
         force_reindex: bool,
+        analyze_images: bool,
     ) -> None:
-        """Fetch, parse, and checkpoint one article URL under concurrency bounds."""
+        """Fetch, parse, enrich images, chunk-index, and checkpoint one article URL."""
         async with semaphore:
             try:
                 manifest = await self.db.get_article_manifest_by_url(entry.url)
@@ -237,6 +251,21 @@ class CrawlerEngine:
                     return
 
                 parsed = parse_article_html(entry.url, response.text)
+                needs_index = (
+                    manifest is None
+                    or manifest["status"] == "deleted"
+                    or manifest["content_hash"] != parsed.content_hash
+                    or force_reindex
+                )
+                if needs_index and self.vision_analyzer is not None and parsed.images:
+                    enriched_images = await self.vision_analyzer.enrich_images(
+                        client,
+                        article_title=parsed.title,
+                        images=parsed.images,
+                        analyze_images=analyze_images,
+                    )
+                    parsed = replace(parsed, images=enriched_images)
+
                 outcome = await self.db.upsert_article(
                     parsed,
                     etag=etag,
@@ -244,6 +273,17 @@ class CrawlerEngine:
                     sitemap_lastmod=entry.lastmod,
                     force_reindex=force_reindex,
                 )
+                if outcome in ("new", "modified") and self.retriever is not None:
+                    article_id = make_article_id(parsed.url)
+                    chunks = build_article_chunks(
+                        article_id=article_id,
+                        url=parsed.url,
+                        title=parsed.title,
+                        sections=parsed.sections,
+                        images=parsed.images,
+                    )
+                    await self.retriever.index_article_chunks(article_id, chunks)
+
                 await self.db.record_checkpoint(job_id, entry.url, outcome)
             except Exception as exc:  # noqa: BLE001 - isolate per-URL failures from batch
                 await self.db.record_checkpoint(

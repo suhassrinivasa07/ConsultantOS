@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Literal
@@ -11,12 +12,14 @@ from typing import Literal
 import aiosqlite
 
 from app.models import (
+    ArticleChunk,
     ArticleDetailResponse,
     ArticleImage,
     ArticleSection,
     ArticleSummary,
     CrawlCounts,
     CrawlStatusResponse,
+    EscalationItem,
     HealthStats,
     ParsedArticle,
 )
@@ -85,6 +88,59 @@ CREATE TABLE IF NOT EXISTS crawl_checkpoints (
     PRIMARY KEY (job_id, url),
     FOREIGN KEY (job_id) REFERENCES crawl_jobs(job_id) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS image_cache (
+    image_hash TEXT PRIMARY KEY,
+    image_url TEXT NOT NULL,
+    vision_summary TEXT NOT NULL,
+    model_used TEXT NOT NULL,
+    input_tokens INTEGER NOT NULL DEFAULT 0,
+    output_tokens INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS chunks (
+    chunk_id TEXT PRIMARY KEY,
+    article_id TEXT NOT NULL,
+    url TEXT NOT NULL,
+    title TEXT NOT NULL,
+    section_heading TEXT NOT NULL,
+    text TEXT NOT NULL,
+    image_urls_json TEXT NOT NULL DEFAULT '[]',
+    source_type TEXT NOT NULL CHECK (source_type IN ('article', 'escalation_memory')),
+    created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_chunks_article_id ON chunks(article_id);
+
+CREATE TABLE IF NOT EXISTS escalations (
+    escalation_id TEXT PRIMARY KEY,
+    question TEXT NOT NULL,
+    context TEXT,
+    source_service TEXT NOT NULL,
+    source_ref_id TEXT,
+    status TEXT NOT NULL CHECK (status IN ('open', 'resolved')),
+    expert_name TEXT,
+    expert_answer TEXT,
+    expert_notes TEXT,
+    memory_version INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    resolved_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS query_logs (
+    query_id TEXT PRIMARY KEY,
+    caller_service TEXT NOT NULL,
+    question TEXT NOT NULL,
+    model_used TEXT NOT NULL,
+    abstained INTEGER NOT NULL,
+    confidence TEXT NOT NULL,
+    latency_ms INTEGER NOT NULL,
+    input_tokens INTEGER NOT NULL DEFAULT 0,
+    output_tokens INTEGER NOT NULL DEFAULT 0,
+    estimated_cost_usd REAL NOT NULL DEFAULT 0.0,
+    created_at TEXT NOT NULL
+);
 """
 
 
@@ -121,21 +177,26 @@ class KnowledgeDatabase:
             """
             SELECT
                 SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active_count,
-                SUM(CASE WHEN status = 'deleted' THEN 1 ELSE 0 END) AS deleted_count,
-                COALESCE(SUM(CASE WHEN status = 'active' THEN image_count ELSE 0 END), 0) AS image_sum
+                SUM(CASE WHEN status = 'deleted' THEN 1 ELSE 0 END) AS deleted_count
             FROM articles
             """
         )
         row = await cursor.fetchone()
         active_count = int(row["active_count"] or 0) if row else 0
         deleted_count = int(row["deleted_count"] or 0) if row else 0
-        # Phase 2 populates chunks, vision analyses, and escalations tables.
+
+        chunk_row = await (await self.conn.execute("SELECT COUNT(*) AS cnt FROM chunks")).fetchone()
+        img_row = await (await self.conn.execute("SELECT COUNT(*) AS cnt FROM image_cache")).fetchone()
+        esc_row = await (
+            await self.conn.execute("SELECT COUNT(*) AS cnt FROM escalations WHERE status = 'open'")
+        ).fetchone()
+
         return HealthStats(
             active_articles=active_count,
             deleted_articles=deleted_count,
-            total_chunks=0,
-            analyzed_images=0 if active_count == 0 else int(row["image_sum"] or 0),
-            open_escalations=0,
+            total_chunks=int(chunk_row["cnt"]) if chunk_row else 0,
+            analyzed_images=int(img_row["cnt"]) if img_row else 0,
+            open_escalations=int(esc_row["cnt"]) if esc_row else 0,
         )
 
     async def get_article_manifest_by_url(self, url: str) -> dict[str, str | None] | None:
@@ -276,15 +337,15 @@ class KnowledgeDatabase:
         )
         await self.conn.commit()
 
-    async def soft_delete_missing_articles(self, active_sitemap_urls: set[str]) -> int:
-        """Soft-delete active articles whose URLs disappeared from a full sitemap."""
+    async def soft_delete_missing_article_ids(self, active_sitemap_urls: set[str]) -> list[str]:
+        """Soft-delete active articles missing from a full sitemap and return their IDs."""
         cursor = await self.conn.execute(
             "SELECT article_id, url FROM articles WHERE status = 'active'"
         )
         rows = await cursor.fetchall()
         missing_ids = [row["article_id"] for row in rows if row["url"] not in active_sitemap_urls]
         if not missing_ids:
-            return 0
+            return []
 
         now = utc_now_iso()
         placeholders = ",".join("?" for _ in missing_ids)
@@ -297,7 +358,11 @@ class KnowledgeDatabase:
             [now, now, *missing_ids],
         )
         await self.conn.commit()
-        return len(missing_ids)
+        return missing_ids
+
+    async def soft_delete_missing_articles(self, active_sitemap_urls: set[str]) -> int:
+        """Soft-delete active articles whose URLs disappeared from a full sitemap."""
+        return len(await self.soft_delete_missing_article_ids(active_sitemap_urls))
 
     async def list_articles(
         self,
@@ -495,3 +560,254 @@ class KnowledgeDatabase:
             ),
             last_error=row["last_error"],
         )
+
+    # ------------------------------------------------------------------
+    # Phase 2: Image Vision Cache, Chunks, Escalations, and Query Logs
+    # ------------------------------------------------------------------
+
+    async def get_cached_image_summary(self, image_hash: str) -> str | None:
+        """Return cached Claude Vision description for an image_hash if present."""
+        cursor = await self.conn.execute(
+            "SELECT vision_summary FROM image_cache WHERE image_hash = ?",
+            (image_hash,),
+        )
+        row = await cursor.fetchone()
+        return str(row["vision_summary"]) if row else None
+
+    async def save_cached_image_summary(
+        self,
+        *,
+        image_hash: str,
+        image_url: str,
+        vision_summary: str,
+        model_used: str,
+        input_tokens: int = 0,
+        output_tokens: int = 0,
+    ) -> None:
+        """Persist a screenshot vision summary keyed by image_hash."""
+        await self.conn.execute(
+            """
+            INSERT INTO image_cache (
+                image_hash, image_url, vision_summary, model_used,
+                input_tokens, output_tokens, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(image_hash) DO UPDATE SET
+                vision_summary = excluded.vision_summary,
+                model_used = excluded.model_used
+            """,
+            (
+                image_hash,
+                image_url,
+                vision_summary,
+                model_used,
+                input_tokens,
+                output_tokens,
+                utc_now_iso(),
+            ),
+        )
+        await self.conn.commit()
+
+    async def replace_article_chunks(self, article_id: str, chunks: list[ArticleChunk]) -> None:
+        """Atomically replace all indexed chunks for an article or escalation memory."""
+        now = utc_now_iso()
+        await self.conn.execute("DELETE FROM chunks WHERE article_id = ?", (article_id,))
+        for chunk in chunks:
+            await self.conn.execute(
+                """
+                INSERT INTO chunks (
+                    chunk_id, article_id, url, title, section_heading,
+                    text, image_urls_json, source_type, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    chunk.chunk_id,
+                    chunk.article_id,
+                    chunk.url,
+                    chunk.title,
+                    chunk.section_heading,
+                    chunk.text,
+                    json.dumps(chunk.image_urls),
+                    chunk.source_type,
+                    now,
+                ),
+            )
+        await self.conn.commit()
+
+    async def delete_chunks_for_articles(self, article_ids: list[str]) -> None:
+        """Delete indexed chunks for soft-deleted articles."""
+        if not article_ids:
+            return
+        placeholders = ",".join("?" for _ in article_ids)
+        await self.conn.execute(
+            f"DELETE FROM chunks WHERE article_id IN ({placeholders})",
+            article_ids,
+        )
+        await self.conn.commit()
+
+    async def list_active_chunks(self) -> list[ArticleChunk]:
+        """Load all chunks belonging to active articles or resolved escalation memories."""
+        cursor = await self.conn.execute(
+            """
+            SELECT c.chunk_id, c.article_id, c.url, c.title, c.section_heading,
+                   c.text, c.image_urls_json, c.source_type
+            FROM chunks c
+            LEFT JOIN articles a ON c.article_id = a.article_id
+            WHERE c.source_type = 'escalation_memory'
+               OR (c.source_type = 'article' AND a.status = 'active')
+            ORDER BY c.chunk_id ASC
+            """
+        )
+        rows = await cursor.fetchall()
+        return [
+            ArticleChunk(
+                chunk_id=r["chunk_id"],
+                article_id=r["article_id"],
+                url=r["url"],
+                title=r["title"],
+                section_heading=r["section_heading"],
+                text=r["text"],
+                image_urls=json.loads(r["image_urls_json"]),
+                source_type=r["source_type"],
+            )
+            for r in rows
+        ]
+
+    async def get_images_for_article_ids(self, article_ids: list[str]) -> dict[str, dict[str, object]]:
+        """Look up active article images (with vision summaries) by article_id."""
+        if not article_ids:
+            return {}
+        placeholders = ",".join("?" for _ in article_ids)
+        cursor = await self.conn.execute(
+            f"""
+            SELECT article_id, url, title, images_json
+            FROM articles
+            WHERE status = 'active' AND article_id IN ({placeholders})
+            """,
+            article_ids,
+        )
+        rows = await cursor.fetchall()
+        result: dict[str, dict[str, object]] = {}
+        for row in rows:
+            result[row["article_id"]] = {
+                "article_url": row["url"],
+                "article_title": row["title"],
+                "images": [ArticleImage(**img) for img in json.loads(row["images_json"])],
+            }
+        return result
+
+    async def create_escalation(
+        self,
+        *,
+        question: str,
+        context: str | None,
+        source_service: str,
+        source_ref_id: str | None,
+    ) -> tuple[str, str]:
+        """Create a new open Human Escalation task and return (escalation_id, created_at)."""
+        escalation_id = f"esc_{uuid.uuid4().hex[:12]}"
+        created_at = utc_now_iso()
+        await self.conn.execute(
+            """
+            INSERT INTO escalations (
+                escalation_id, question, context, source_service, source_ref_id,
+                status, memory_version, created_at
+            ) VALUES (?, ?, ?, ?, ?, 'open', 0, ?)
+            """,
+            (escalation_id, question, context, source_service, source_ref_id, created_at),
+        )
+        await self.conn.commit()
+        return escalation_id, created_at
+
+    async def get_escalation(self, escalation_id: str) -> EscalationItem | None:
+        """Fetch a single escalation record by ID."""
+        cursor = await self.conn.execute(
+            "SELECT * FROM escalations WHERE escalation_id = ?",
+            (escalation_id,),
+        )
+        row = await cursor.fetchone()
+        return EscalationItem(**dict(row)) if row else None
+
+    async def list_escalations(
+        self, status: Literal["open", "resolved", "all"] = "all"
+    ) -> list[EscalationItem]:
+        """List human escalation tasks filtered by status."""
+        if status == "all":
+            cursor = await self.conn.execute(
+                "SELECT * FROM escalations ORDER BY created_at DESC, rowid DESC"
+            )
+        else:
+            cursor = await self.conn.execute(
+                "SELECT * FROM escalations WHERE status = ? ORDER BY created_at DESC, rowid DESC",
+                (status,),
+            )
+        rows = await cursor.fetchall()
+        return [EscalationItem(**dict(r)) for r in rows]
+
+    async def resolve_escalation(
+        self,
+        escalation_id: str,
+        *,
+        expert_name: str,
+        answer: str,
+        notes: str | None,
+    ) -> EscalationItem | None:
+        """Resolve an escalation and increment its memory_version."""
+        existing = await self.get_escalation(escalation_id)
+        if existing is None:
+            return None
+
+        resolved_at = utc_now_iso()
+        next_version = existing.memory_version + 1
+        await self.conn.execute(
+            """
+            UPDATE escalations
+            SET status = 'resolved',
+                expert_name = ?,
+                expert_answer = ?,
+                expert_notes = ?,
+                memory_version = ?,
+                resolved_at = ?
+            WHERE escalation_id = ?
+            """,
+            (expert_name, answer, notes, next_version, resolved_at, escalation_id),
+        )
+        await self.conn.commit()
+        return await self.get_escalation(escalation_id)
+
+    async def log_query(
+        self,
+        *,
+        caller_service: str,
+        question: str,
+        model_used: str,
+        abstained: bool,
+        confidence: str,
+        latency_ms: int,
+        input_tokens: int,
+        output_tokens: int,
+        estimated_cost_usd: float,
+    ) -> None:
+        """Record an audit log row for every POST /query request."""
+        await self.conn.execute(
+            """
+            INSERT INTO query_logs (
+                query_id, caller_service, question, model_used, abstained,
+                confidence, latency_ms, input_tokens, output_tokens,
+                estimated_cost_usd, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                f"qry_{uuid.uuid4().hex[:12]}",
+                caller_service,
+                question,
+                model_used,
+                1 if abstained else 0,
+                confidence,
+                latency_ms,
+                input_tokens,
+                output_tokens,
+                estimated_cost_usd,
+                utc_now_iso(),
+            ),
+        )
+        await self.conn.commit()

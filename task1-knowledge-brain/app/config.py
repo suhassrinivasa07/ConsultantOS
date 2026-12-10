@@ -51,12 +51,38 @@ class Settings:
     default_model: str
     smart_model: str
     anthropic_api_key: str
+    chroma_dir: Path | None = None
+    vision_max_images_per_article: int = 5
+    rag_min_score_threshold: float = 0.01
+
+    @property
+    def resolved_chroma_dir(self) -> Path:
+        """Return ChromaDB persistence directory, defaulting next to db_path."""
+        if self.chroma_dir is not None:
+            return self.chroma_dir
+        return self.db_path.parent / "chroma"
 
     @property
     def anthropic_configured(self) -> bool:
         """Return True when a non-placeholder Anthropic API key is configured."""
         key = self.anthropic_api_key.strip()
         return bool(key and key != "your_anthropic_api_key_here")
+
+
+# USD per 1M tokens (input, output) for cost tracking & Phase 6 evals.
+MODEL_PRICING_PER_1M: dict[str, tuple[float, float]] = {
+    "claude-haiku-4-5-20251001": (0.80, 4.00),
+    "claude-3-5-haiku-20241022": (0.80, 4.00),
+    "claude-sonnet-4-6": (3.00, 15.00),
+    "claude-sonnet-4-5-20250929": (3.00, 15.00),
+}
+
+
+def estimate_cost_usd(model: str, input_tokens: int, output_tokens: int) -> float:
+    """Estimate USD token cost for a Claude API call."""
+    in_rate, out_rate = MODEL_PRICING_PER_1M.get(model, (1.00, 5.00))
+    cost = (input_tokens / 1_000_000) * in_rate + (output_tokens / 1_000_000) * out_rate
+    return round(cost, 6)
 
 
 def load_settings() -> Settings:
@@ -71,6 +97,10 @@ def load_settings() -> Settings:
             os.environ.get("TASK1_DB_PATH", ""),
             "task1-knowledge-brain/data/knowledge_brain.db",
         ),
+        chroma_dir=_resolve_path(
+            os.environ.get("TASK1_CHROMA_DIR", ""),
+            "task1-knowledge-brain/data/chroma",
+        ),
         sitemap_url=os.environ.get(
             "TASK1_SITEMAP_URL",
             "https://support.brilliantdirectories.com/support/sitemap.xml",
@@ -82,4 +112,6 @@ def load_settings() -> Settings:
         default_model=os.environ.get("CLAUDE_DEFAULT_MODEL", "claude-haiku-4-5-20251001"),
         smart_model=os.environ.get("CLAUDE_SMART_MODEL", "claude-sonnet-4-6"),
         anthropic_api_key=os.environ.get("ANTHROPIC_API_KEY", ""),
+        vision_max_images_per_article=int(os.environ.get("TASK1_VISION_MAX_IMAGES", "5")),
+        rag_min_score_threshold=float(os.environ.get("TASK1_RAG_MIN_SCORE", "0.01")),
     )

@@ -156,3 +156,131 @@ class ParsedArticle:
     images: list[ArticleImage] = field(default_factory=list)
     raw_text: str = ""
     content_hash: str = ""
+
+
+class QueryRequest(BaseModel):
+    """Request schema for POST /query."""
+
+    question: str = Field(..., min_length=2, max_length=2000)
+    top_k: int = Field(default=5, ge=1, le=20)
+    model: str | None = None
+    include_images: bool = True
+    caller_service: str = "ui"
+    create_escalation_on_abstain: bool = False
+
+
+class CitationItem(BaseModel):
+    """Verifiable source citation attached to a RAG answer."""
+
+    article_id: str
+    url: str
+    title: str
+    section_heading: str
+    snippet: str
+    relevance_score: float
+    source_type: Literal["article", "escalation_memory"] = "article"
+
+
+class QueryImageRef(BaseModel):
+    """Referenced screenshot metadata returned with a RAG answer."""
+
+    image_url: str
+    alt_text: str = ""
+    vision_summary: str
+    article_url: str
+    article_title: str
+
+
+class TokenUsage(BaseModel):
+    """Token consumption and estimated USD cost."""
+
+    input_tokens: int = 0
+    output_tokens: int = 0
+    estimated_cost_usd: float = 0.0
+
+
+class QueryResponse(BaseModel):
+    """Response schema for POST /query matching shared-docs/API_CONTRACT.md."""
+
+    answer: str
+    abstained: bool
+    abstention_reason: str | None = None
+    confidence: Literal["high", "medium", "low", "none"]
+    citations: list[CitationItem] = Field(default_factory=list)
+    images: list[QueryImageRef] = Field(default_factory=list)
+    escalation_id: str | None = None
+    model_used: str
+    latency_ms: int
+    usage: TokenUsage = Field(default_factory=TokenUsage)
+
+
+class EscalationCreateRequest(BaseModel):
+    """Request schema for POST /escalations."""
+
+    question: str = Field(..., min_length=2, max_length=2000)
+    context: str | None = None
+    source_service: str = "ui"
+    source_ref_id: str | None = None
+
+
+class EscalationCreateResponse(BaseModel):
+    """Response schema for POST /escalations (201 Created)."""
+
+    escalation_id: str
+    status: Literal["open"]
+    created_at: str
+
+
+class EscalationResolveRequest(BaseModel):
+    """Request schema for POST /escalations/{escalation_id}/resolve."""
+
+    expert_name: str = Field(..., min_length=1, max_length=120)
+    answer: str = Field(..., min_length=2, max_length=8000)
+    notes: str | None = None
+
+
+class EscalationResolveResponse(BaseModel):
+    """Response schema for POST /escalations/{escalation_id}/resolve."""
+
+    escalation_id: str
+    status: Literal["resolved"]
+    memory_version: int
+    resolved_at: str
+
+
+class EscalationItem(BaseModel):
+    """Full escalation record for GET /escalations."""
+
+    escalation_id: str
+    question: str
+    context: str | None = None
+    source_service: str
+    source_ref_id: str | None = None
+    status: Literal["open", "resolved"]
+    expert_name: str | None = None
+    expert_answer: str | None = None
+    expert_notes: str | None = None
+    memory_version: int = 0
+    created_at: str
+    resolved_at: str | None = None
+
+
+class EscalationListResponse(BaseModel):
+    """Response schema for GET /escalations."""
+
+    total: int
+    items: list[EscalationItem]
+
+
+@dataclass(frozen=True)
+class ArticleChunk:
+    """Heading-aware retrieval unit linking article text and associated image URLs."""
+
+    chunk_id: str
+    article_id: str
+    url: str
+    title: str
+    section_heading: str
+    text: str
+    image_urls: list[str] = field(default_factory=list)
+    source_type: Literal["article", "escalation_memory"] = "article"

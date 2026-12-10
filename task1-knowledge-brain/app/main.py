@@ -15,6 +15,7 @@ from app.config import Settings, load_settings
 from app.crawler import CrawlerEngine
 from app.db import KnowledgeDatabase, utc_now_iso
 from app.models import (
+    ArticleChunk,
     ArticleDetailResponse,
     ArticleListResponse,
     CrawlStatusResponse,
@@ -22,14 +23,27 @@ from app.models import (
     CrawlSyncResponse,
     ErrorDetail,
     ErrorEnvelope,
+    EscalationCreateRequest,
+    EscalationCreateResponse,
+    EscalationListResponse,
+    EscalationResolveRequest,
+    EscalationResolveResponse,
     HealthResponse,
+    QueryRequest,
+    QueryResponse,
 )
+from app.rag import RAGLLMBackend, RAGService
+from app.retriever import HybridRetriever
+from app.vision import ScreenshotAnalyzer, VisionBackend
 
 
 def create_app(
     *,
     settings: Settings | None = None,
     client_factory=None,
+    vision_backend: VisionBackend | None = None,
+    rag_backend: RAGLLMBackend | None = None,
+    embedding_function=None,
     base_backoff_seconds: float = 0.5,
 ) -> FastAPI:
     """Construct and configure the Task 1 FastAPI application."""
@@ -39,14 +53,26 @@ def create_app(
     async def lifespan(app: FastAPI):
         db = KnowledgeDatabase(cfg.db_path)
         await db.initialize()
+        retriever = HybridRetriever(
+            db,
+            cfg.resolved_chroma_dir,
+            embedding_function=embedding_function,
+        )
+        await retriever.initialize()
+        vision_analyzer = ScreenshotAnalyzer(db, cfg, backend=vision_backend)
+        rag_service = RAGService(db, retriever, cfg, llm_backend=rag_backend)
         engine = CrawlerEngine(
             db,
             cfg,
+            vision_analyzer=vision_analyzer,
+            retriever=retriever,
             client_factory=client_factory,
             base_backoff_seconds=base_backoff_seconds,
         )
         app.state.settings = cfg
         app.state.db = db
+        app.state.retriever = retriever
+        app.state.rag = rag_service
         app.state.crawler = engine
         app.state.active_crawl_task = None
         try:
@@ -158,6 +184,7 @@ def create_app(
             job_id,
             max_articles=payload.max_articles,
             force_reindex=payload.force_reindex,
+            analyze_images=payload.analyze_images,
             resume_job_id=payload.resume_job_id,
         )
 
@@ -217,6 +244,111 @@ def create_app(
                 ).model_dump(),
             )
         return detail
+
+    @app.post("/query", response_model=QueryResponse, tags=["RAG"])
+    async def query_knowledge_brain(
+        payload: QueryRequest, request: Request
+    ) -> QueryResponse:
+        rag_service: RAGService = request.app.state.rag
+        try:
+            return await rag_service.answer_query(payload)
+        except RuntimeError as exc:
+            raise HTTPException(
+                status_code=503,
+                detail=ErrorEnvelope(
+                    error=ErrorDetail(
+                        code="LLM_NOT_CONFIGURED",
+                        message=str(exc),
+                        details={},
+                    )
+                ).model_dump(),
+            ) from exc
+
+    @app.post(
+        "/escalations",
+        response_model=EscalationCreateResponse,
+        status_code=201,
+        tags=["Escalations"],
+    )
+    async def create_escalation(
+        payload: EscalationCreateRequest, request: Request
+    ) -> EscalationCreateResponse:
+        db: KnowledgeDatabase = request.app.state.db
+        escalation_id, created_at = await db.create_escalation(
+            question=payload.question,
+            context=payload.context,
+            source_service=payload.source_service,
+            source_ref_id=payload.source_ref_id,
+        )
+        return EscalationCreateResponse(
+            escalation_id=escalation_id,
+            status="open",
+            created_at=created_at,
+        )
+
+    @app.get("/escalations", response_model=EscalationListResponse, tags=["Escalations"])
+    async def list_escalations(
+        request: Request,
+        status: Literal["open", "resolved", "all"] = Query(default="all"),
+    ) -> EscalationListResponse:
+        db: KnowledgeDatabase = request.app.state.db
+        items = await db.list_escalations(status=status)
+        return EscalationListResponse(total=len(items), items=items)
+
+    @app.post(
+        "/escalations/{escalation_id}/resolve",
+        response_model=EscalationResolveResponse,
+        tags=["Escalations"],
+    )
+    async def resolve_escalation(
+        escalation_id: str,
+        payload: EscalationResolveRequest,
+        request: Request,
+    ) -> EscalationResolveResponse:
+        db: KnowledgeDatabase = request.app.state.db
+        retriever: HybridRetriever = request.app.state.retriever
+        resolved = await db.resolve_escalation(
+            escalation_id,
+            expert_name=payload.expert_name,
+            answer=payload.answer,
+            notes=payload.notes,
+        )
+        if resolved is None:
+            raise HTTPException(
+                status_code=404,
+                detail=ErrorEnvelope(
+                    error=ErrorDetail(
+                        code="ESCALATION_NOT_FOUND",
+                        message=f"Escalation '{escalation_id}' was not found.",
+                        details={"escalation_id": escalation_id},
+                    )
+                ).model_dump(),
+            )
+
+        memory_text = (
+            f"Question: {resolved.question}\n"
+            f"Verified Expert Answer: {resolved.expert_answer}\n"
+            + (f"Notes: {resolved.expert_notes}" if resolved.expert_notes else "")
+        ).strip()
+        chunk = ArticleChunk(
+            chunk_id=f"{escalation_id}__mem_v{resolved.memory_version}",
+            article_id=escalation_id,
+            url=f"escalation://{escalation_id}",
+            title=f"Verified Expert Answer: {resolved.question[:120]}",
+            section_heading=f"Expert Resolution v{resolved.memory_version} ({resolved.expert_name})",
+            text=memory_text,
+            image_urls=[],
+            source_type="escalation_memory",
+        )
+        await retriever.index_article_chunks(escalation_id, [chunk])
+
+        assert resolved.resolved_at is not None
+        return EscalationResolveResponse(
+            escalation_id=resolved.escalation_id,
+            status="resolved",
+            memory_version=resolved.memory_version,
+            resolved_at=resolved.resolved_at,
+        )
 
     return app
 

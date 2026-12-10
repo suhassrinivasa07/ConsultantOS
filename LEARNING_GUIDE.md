@@ -61,3 +61,30 @@ Build the ingestion backbone of the Knowledge Brain: discover all support articl
 ### Live-Review Modification Drill (Phase 1)
 - *Question:* "What happens if someone runs a test crawl with `max_articles=5` after we already indexed 300 articles—will it soft-delete the other 295?"
 - *Answer:* No. In `CrawlerEngine.run_sync()`, `soft_delete_missing_articles()` is guarded by `if max_articles is None:`, so partial/bounded test runs never mark unseen articles as deleted.
+
+---
+
+## Phase 2: Task 1 Intelligence — Multimodal Screenshot Analysis, Hybrid Retrieval, Citations & Escalation API
+
+### Objective
+Turn raw crawled HTML into an intelligent, citation-grounded Q&A system:
+1. Analyze product screenshots using **Claude Vision**, caching descriptions by `image_hash` so duplicate icons/UI screenshots are never sent twice.
+2. Chunk articles with heading & screenshot context preserved, indexing them into **ChromaDB** (vector search) + **BM25** (exact keyword search) fused via **Reciprocal Rank Fusion (RRF)**.
+3. Expose `POST /query` with strict evidence grounding, image references, and **safe abstention** when evidence is missing.
+4. Close the knowledge loop via **Human Escalations** (`POST /escalations`, `POST /escalations/{id}/resolve`), feeding expert-verified answers back into versioned retrieval memory.
+
+### Key Technical Terms to Know for Your Review
+- **Multimodal Vision Caching (`image_cache`):** Hashing each image URL (`image_hash`) and storing its Claude Vision summary in SQLite. Duplicate screenshots across articles or re-crawls hit SQLite for \$0 and 0ms.
+- **Hybrid Retrieval (Vector + BM25 + RRF):** Vector search (`ChromaDB`) understands semantic meaning ("hide phone" ~ "suppress contact number"), while `BM25Okapi` matches exact UI labels, field names (`phone_number`), and error codes. **Reciprocal Rank Fusion** combines both rankings using `1 / (60 + rank)` without requiring brittle score normalization.
+- **Safe Abstention & Citation Guard:** Before calling Claude, `_has_sufficient_evidence()` blocks empty/off-topic matches (`bm25_score == 0` and poor vector distance). After calling Claude, `RAGService` verifies `cited_indices` map to real retrieved chunks; if empty or `abstained=True`, it returns `confidence: "none"` instead of guessing.
+- **Human-in-the-Loop Versioned Memory:** Resolving an escalation increments `memory_version`, stores the expert's answer in `escalations`, and writes an `escalation_memory` chunk directly into SQLite + ChromaDB + BM25 so future queries answer automatically.
+- **Soft-Delete Isolation:** When a full sitemap sync detects removed articles, `HybridRetriever.remove_articles()` deletes their chunks from SQLite `chunks`, ChromaDB, and BM25 immediately so deleted docs never leak into answers.
+
+### Data Flow (Phase 2)
+1. **Indexing (`POST /crawl/sync`):** `CrawlerEngine` -> `ScreenshotAnalyzer.enrich_images()` (checks `image_cache` -> else downloads image & calls Claude Vision) -> `build_article_chunks()` -> `HybridRetriever.index_article_chunks()` (SQLite + ChromaDB + BM25). Removed articles trigger `remove_articles()`.
+2. **Answering (`POST /query`):** `HybridRetriever.retrieve()` -> `_has_sufficient_evidence()` guardrail -> `AnthropicRAGBackend.generate_grounded_json()` -> verified `CitationItem` + `QueryImageRef` mapping -> audit logged in `query_logs` (or auto-creates escalation if `create_escalation_on_abstain=true`).
+3. **Escalation Loop:** Unanswered question -> `POST /escalations` -> expert submits answer via `POST /escalations/{id}/resolve` -> indexed as `escalation_memory` chunk -> immediately searchable on next `POST /query`.
+
+### Live-Review Modification Drill (Phase 2)
+- *Question:* "If a client asks about an exact button label like `phone_number` that semantic embeddings might blur with other fields, how does our retriever still find it?"
+- *Answer:* Because `HybridRetriever.retrieve()` runs `BM25Okapi` exact keyword matching alongside `ChromaDB` cosine similarity and fuses both ranks via RRF, exact identifiers like `phone_number` rank strongly even if vector similarity is noisy.

@@ -11,6 +11,7 @@ import pytest
 from app.config import Settings
 from app.crawler import PoliteRateLimiter, fetch_with_backoff
 from app.main import create_app
+from app.retriever import HashedTrigramEmbeddingFunction
 
 
 def _make_test_settings(tmp_path: Path) -> Settings:
@@ -132,6 +133,7 @@ async def test_incremental_sync_304_modify_soft_delete_and_bounded_safety(tmp_pa
     app = create_app(
         settings=settings,
         client_factory=lambda: httpx.AsyncClient(transport=httpx.MockTransport(mock_origin)),
+        embedding_function=HashedTrigramEmbeddingFunction(),
         base_backoff_seconds=0.01,
     )
 
@@ -214,6 +216,7 @@ async def test_checkpoint_resume_skips_completed_urls(tmp_path: Path) -> None:
     app = create_app(
         settings=settings,
         client_factory=lambda: httpx.AsyncClient(transport=httpx.MockTransport(mock_origin)),
+        embedding_function=HashedTrigramEmbeddingFunction(),
         base_backoff_seconds=0.01,
     )
 
