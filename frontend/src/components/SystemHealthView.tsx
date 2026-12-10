@@ -36,40 +36,40 @@ export function SystemHealthView() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-semibold text-slate-900">System Evals & Health</h1>
-          <p className="text-sm text-slate-500">Live service status probes across strict boundaries and measured Claude model evaluations.</p>
+          <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-100">System Evals & Health</h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400">Live service status probes across strict boundaries and measured Claude model evaluations.</p>
         </div>
-        <button onClick={() => void refresh()} className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
+        <button onClick={() => void refresh()} className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800">
           <RefreshCw className="h-4 w-4" /> Probe All Services
         </button>
       </div>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         {cards.map((c) => (
-          <div key={c.name} className={`rounded-lg border p-4 ${c.ok ? "border-emerald-200 bg-white" : "border-red-200 bg-red-50/50"}`}>
+          <div key={c.name} className={`rounded-lg border p-4 ${c.ok ? "border-emerald-200 bg-white dark:border-emerald-900/70 dark:bg-slate-900" : "border-red-200 bg-red-50/50 dark:border-red-900 dark:bg-red-950/40"}`}>
             <div className="flex items-center justify-between">
-              <span className="text-sm font-semibold text-slate-900">{c.name}</span>
-              {c.ok ? <CheckCircle2 className="h-4 w-4 text-emerald-600" /> : <AlertTriangle className="h-4 w-4 text-red-600" />}
+              <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">{c.name}</span>
+              {c.ok ? <CheckCircle2 className="h-4 w-4 text-emerald-500" /> : <AlertTriangle className="h-4 w-4 text-red-500" />}
             </div>
-            <div className="mt-2 text-xs text-slate-600">
-              {c.ok ? c.detail : <span className="text-red-700">{c.err}</span>}
+            <div className="mt-2 text-xs text-slate-600 dark:text-slate-400">
+              {c.ok ? c.detail : <span className="text-red-700 dark:text-red-400">{c.err}</span>}
             </div>
           </div>
         ))}
       </div>
 
-      <div className="rounded-lg border border-slate-200 bg-white p-5">
-        <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+      <div className="rounded-lg border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-slate-100">
           <Activity className="h-4 w-4" /> Measured Model Evaluation Results
         </div>
         {!evals ? (
-          <p className="mt-2 text-sm text-slate-500">No evaluation results file found yet (`/evals-results.json`). Run Phase 6 evaluation suite to populate real metrics.</p>
+          <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">No evaluation results file found yet (`/evals-results.json`). Run Phase 6 evaluation suite to populate real metrics.</p>
         ) : (
           <div className="mt-3 overflow-x-auto">
-            <div className="mb-2 text-xs text-slate-500">Generated at: {evals.generated_at}</div>
+            <div className="mb-2 text-xs text-slate-500 dark:text-slate-400">Generated at: {evals.generated_at}</div>
             <table className="w-full border-collapse text-left text-xs">
               <thead>
-                <tr className="border-b border-slate-200 text-slate-500">
+                <tr className="border-b border-slate-200 text-slate-500 dark:border-slate-800 dark:text-slate-400">
                   <th className="py-2">Task</th>
                   <th>Model</th>
                   <th>Cases</th>
@@ -79,14 +79,14 @@ export function SystemHealthView() {
                   <th>Total Cost</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-100 text-slate-800 dark:divide-slate-800 dark:text-slate-200">
                 {evals.rows.map((r, i) => (
                   <tr key={i}>
                     <td className="py-2 font-medium">{r.task}</td>
-                    <td className="font-mono">{r.model}</td>
+                    <td className="font-mono text-slate-600 dark:text-slate-300">{r.model}</td>
                     <td>{r.cases}</td>
                     <td className="font-semibold">{r.primary_metric_name}: {r.primary_metric_value}</td>
-                    <td>{r.secondary_metric}</td>
+                    <td className="text-slate-600 dark:text-slate-400">{r.secondary_metric}</td>
                     <td>{r.avg_latency_ms} ms</td>
                     <td>${r.total_cost_usd.toFixed(4)}</td>
                   </tr>
