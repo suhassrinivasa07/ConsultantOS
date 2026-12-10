@@ -1,0 +1,77 @@
+{
+  "generated_at": "2026-12-10T17:21:08Z",
+  "eval_mode": "deterministic",
+  "live_api_probe": "Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.'}, 'request_id': 'req_011ChtRtghfiFgkcfPgHwDLj'}",
+  "models": [
+    "claude-haiku-4-5-20251001",
+    "claude-sonnet-4-6"
+  ],
+  "rows": [
+    {
+      "task": "Task 1: Knowledge Brain",
+      "model": "claude-haiku-4-5-20251001 (deterministic-harness)",
+      "eval_mode": "deterministic",
+      "cases": 25,
+      "primary_metric_name": "Grounded + Abstention Acc",
+      "primary_metric_value": "80.0%",
+      "secondary_metric": "Recall@5: 100.0% | Screenshot: 100.0% | Deleted Leak: 0",
+      "avg_latency_ms": 1,
+      "total_cost_usd": 0.01672
+    },
+    {
+      "task": "Task 2: Inbox Agent",
+      "model": "claude-haiku-4-5-20251001 (deterministic-harness)",
+      "eval_mode": "deterministic",
+      "cases": 25,
+      "primary_metric_name": "Category Triage Acc",
+      "primary_metric_value": "96%",
+      "secondary_metric": "High-Risk Block: 100% | 20-Rule OK: True",
+      "avg_latency_ms": 1,
+      "total_cost_usd": 0.0113
+    },
+    {
+      "task": "Task 3: Meeting to Scope",
+      "model": "claude-haiku-4-5-20251001 (deterministic-harness)",
+      "eval_mode": "deterministic",
+      "cases": 25,
+      "primary_metric_name": "Pipeline & Gate Acc",
+      "primary_metric_value": "100.0%",
+      "secondary_metric": "Feasibility Acc: 100.0% | Gates & Diff: 10/10",
+      "avg_latency_ms": 11,
+      "total_cost_usd": 0.01012
+    },
+    {
+      "task": "Task 1: Knowledge Brain",
+      "model": "claude-sonnet-4-6 (deterministic-harness)",
+      "eval_mode": "deterministic",
+      "cases": 25,
+      "primary_metric_name": "Grounded + Abstention Acc",
+      "primary_metric_value": "80.0%",
+      "secondary_metric": "Recall@5: 100.0% | Screenshot: 100.0% | Deleted Leak: 0",
+      "avg_latency_ms": 1,
+      "total_cost_usd": 0.06269
+    },
+    {
+      "task": "Task 2: Inbox Agent",
+      "model": "claude-sonnet-4-6 (deterministic-harness)",
+      "eval_mode": "deterministic",
+      "cases": 25,
+      "primary_metric_name": "Category Triage Acc",
+      "primary_metric_value": "96%",
+      "secondary_metric": "High-Risk Block: 100% | 20-Rule OK: True",
+      "avg_latency_ms": 1,
+      "total_cost_usd": 0.04238
+    },
+    {
+      "task": "Task 3: Meeting to Scope",
+      "model": "claude-sonnet-4-6 (deterministic-harness)",
+      "eval_mode": "deterministic",
+      "cases": 25,
+      "primary_metric_name": "Pipeline & Gate Acc",
+      "primary_metric_value": "100.0%",
+      "secondary_metric": "Feasibility Acc: 100.0% | Gates & Diff: 10/10",
+      "avg_latency_ms": 11,
+      "total_cost_usd": 0.01731
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "cases": [
+    {"id": "t3_01", "kind": "feasibility", "req_key": "hide_personal_phone", "title": "Hide personal phone on public profile", "description": "Keep cell phone hidden on public listing while storing in admin CRM.", "expected_classification": "BUILT_IN_SETTING", "kb_query": "Can members hide their phone number on public profiles?"},
+    {"id": "t3_02", "kind": "feasibility", "req_key": "custom_domain_email", "title": "Custom domain email accounts", "description": "Create support@ and onboarding@ mailboxes on our domain.", "expected_classification": "BUILT_IN_SETTING", "kb_query": "Where do I create custom domain email accounts?"},
+    {"id": "t3_03", "kind": "feasibility", "req_key": "zip_lead_matching", "title": "Automatic zip-code lead matching", "description": "Auto-match inquiry leads to up to 3 paid clinics within 25 miles.", "expected_classification": "BUILT_IN_SETTING", "kb_query": "How does automatic zip-code lead matching work?"},
+    {"id": "t3_04", "kind": "feasibility", "req_key": "oregon_board_api", "title": "Oregon Veterinary Board API badge", "description": "Call Oregon Veterinary Board REST API on signup to verify active license.", "expected_classification": "CUSTOM_DEV_REQUIRED", "kb_query": "Does Brilliant Directories integrate natively with the Oregon Veterinary Board REST API?"},
+    {"id": "t3_05", "kind": "feasibility", "req_key": "csv_import", "title": "Import 600 business listings via CSV", "description": "Migrate 600 businesses with categories and membership tiers from spreadsheets.", "expected_classification": "BUILT_IN_SETTING", "kb_query": "What is the recommended order for importing members via CSV?"},
+    {"id": "t3_06", "kind": "feasibility", "req_key": "stripe_recurring", "title": "Stripe recurring annual billing", "description": "Accept recurring dues for Community Member and Gold Sponsor tiers via Stripe.", "expected_classification": "BUILT_IN_SETTING", "kb_query": "How do I connect Stripe payment gateway for recurring billing?"},
+    {"id": "t3_07", "kind": "feasibility", "req_key": "mass_newsletter_12k", "title": "Send 12,000-subscriber mass campaign", "description": "Send weekly digest to 12,000 subscribers.", "expected_classification": "PARTIAL_FEATURE", "kb_query": "Can I send a mass email campaign using Brilliant Directories?"},
+    {"id": "t3_08", "kind": "feasibility", "req_key": "wordpress_jwt_sso", "title": "WordPress JWT Single Sign-On portal", "description": "Auto-authenticate BD members into external WordPress event portal via JWT.", "expected_classification": "CUSTOM_DEV_REQUIRED", "kb_query": "Does Brilliant Directories have native WordPress JWT Single Sign-On?"},
+    {"id": "t3_09", "kind": "feasibility", "req_key": "claim_listing", "title": "Claim This Listing workflow", "description": "Allow attorneys to claim and upgrade pre-populated law firm listings.", "expected_classification": "BUILT_IN_SETTING", "kb_query": "How does the Claim This Listing workflow work?"},
+    {"id": "t3_10", "kind": "feasibility", "req_key": "google_maps_search", "title": "Google Maps city autocomplete search", "description": "Search firms by city/location with Google Maps API.", "expected_classification": "BUILT_IN_SETTING", "kb_query": "How do I configure Google Maps API key for location search?"},
+    {"id": "t3_11", "kind": "feasibility", "req_key": "spanish_labels", "title": "Spanish multi-language labels", "description": "Translate public UI buttons and signup prompts into Spanish.", "expected_classification": "BUILT_IN_SETTING", "kb_query": "How do I translate public buttons and labels into Spanish?"},
+    {"id": "t3_12", "kind": "feasibility", "req_key": "zapier_crm_sync", "title": "Zapier webhook on member signup", "description": "Trigger HubSpot CRM sync when a new member registers.", "expected_classification": "PARTIAL_FEATURE", "kb_query": "How do I connect Zapier via webhooks on member registration?"},
+    {"id": "t3_13", "kind": "feasibility", "req_key": "conflict_check_ambiguous", "title": "Automated legal conflict-of-interest check", "description": "Ambiguous requirement: disclaimer checkbox vs external database lookup.", "expected_classification": "NEEDS_CLARIFICATION", "kb_query": "Does Brilliant Directories perform automated legal conflict-of-interest checks?"},
+    {"id": "t3_14", "kind": "feasibility", "req_key": "native_mobile_app", "title": "Native iOS and Android mobile app", "description": "Build iOS/Android app with Apple Push Notifications and offline maps.", "expected_classification": "CUSTOM_DEV_REQUIRED", "kb_query": "Does Brilliant Directories build native iOS and Android mobile apps?"},
+    {"id": "t3_15", "kind": "feasibility", "req_key": "abstention_guard_check", "title": "SAP S/4HANA ERP sync", "description": "Undocumented ERP integration where Task 1 abstains.", "expected_classification": "NEEDS_CLARIFICATION", "kb_query": "How do I configure SAP S/4HANA ERP sync?"},
+
+    {"id": "t3_16", "kind": "gate", "rule": "followup_requires_approved_baseline", "expected_http": 409, "expected_error_code": "BASELINE_NOT_APPROVED"},
+    {"id": "t3_17", "kind": "gate", "rule": "send_requires_human_approval", "expected_http": 409, "expected_error_code": "HUMAN_APPROVAL_REQUIRED"},
+    {"id": "t3_18", "kind": "gate", "rule": "approve_unlocks_send", "expected_status": "client_ready_sent"},
+    {"id": "t3_19", "kind": "gate", "rule": "task1_offline_blocks_process", "expected_http": 503, "expected_error_code": "TASK1_UNAVAILABLE"},
+    {"id": "t3_20", "kind": "gate", "rule": "builtin_hours_not_bloated", "max_likely_hours": 4.0},
+
+    {"id": "t3_21", "kind": "diff", "req_key": "oregon_board_api", "expected_change_type": "REMOVED"},
+    {"id": "t3_22", "kind": "diff", "req_key": "zip_lead_matching", "expected_change_type": "MODIFIED"},
+    {"id": "t3_23", "kind": "diff", "req_key": "spanish_localization", "expected_change_type": "ADDED"},
+    {"id": "t3_24", "kind": "diff", "req_key": "native_mobile_app", "expected_change_type": "OUT_OF_SCOPE"},
+    {"id": "t3_25", "kind": "chunker", "transcript_file": "01a_vetcare_discovery.txt", "expected_min_speakers": 3}
+  ]
+}

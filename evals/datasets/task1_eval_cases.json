@@ -1,0 +1,214 @@
+{
+  "corpus": [
+    {
+      "url": "https://support.brilliantdirectories.com/support/solutions/articles/10-hide-phone",
+      "title": "Hide Member Contact Details on Public Profiles",
+      "category": "Member Management",
+      "sections": [
+        {
+          "heading": "Form Manager Field Visibility",
+          "text": "To hide a member phone_number on public profile pages while keeping it in admin CRM, open Toolbox -> Form Manager, edit the Listing - Contact Details form, and uncheck Display on Public Profile."
+        }
+      ],
+      "images": [
+        {
+          "image_url": "https://mock.bd/img/form-manager-phone.png",
+          "alt_text": "Form Manager visibility toggle",
+          "surrounding_text": "Section: Form Manager Field Visibility",
+          "vision_summary": "Screenshot showing Toolbox -> Form Manager with the 'Display on Public Profile' toggle switched OFF for phone_number and the blue Save Form button at top right."
+        }
+      ]
+    },
+    {
+      "url": "https://support.brilliantdirectories.com/support/solutions/articles/20-email-accounts",
+      "title": "Emails » Email Accounts",
+      "category": "Email Accounts",
+      "sections": [
+        {
+          "heading": "Create and manage mailboxes",
+          "text": "Custom domain mailboxes such as support@example.com can be created under Emails -> Email Accounts after pointing MX records."
+        }
+      ],
+      "images": [
+        {
+          "image_url": "https://mock.bd/img/email-accounts-tab.png",
+          "alt_text": "Create Email Account modal",
+          "surrounding_text": "Section: Create and manage mailboxes",
+          "vision_summary": "Screenshot showing Emails -> Email Accounts -> '+ New Email Account' button and Mailbox Quota slider."
+        }
+      ]
+    },
+    {
+      "url": "https://support.brilliantdirectories.com/support/solutions/articles/30-email-forwarders",
+      "title": "Email Forwarders",
+      "category": "Email Accounts",
+      "sections": [
+        {
+          "heading": "Email Forwarders Not Supported",
+          "text": "IMPORTANT: Built-in Email Forwarders functionality has been removed and is no longer supported. Use Gmail POP3 fetch or external ESP routing instead."
+        }
+      ],
+      "images": []
+    },
+    {
+      "url": "https://support.brilliantdirectories.com/support/solutions/articles/40-mass-email",
+      "title": "Can I Send A Mass Email Campaign Using Brilliant Directories?",
+      "category": "Email Campaigns",
+      "sections": [
+        {
+          "heading": "Newsletter Sending Limits",
+          "text": "The built-in Newsletter tool is intended for transactional and small segmented member updates, not 15,000+ mass email blasts. Connect an external SMTP or Mailchimp/SendGrid integration for large campaigns."
+        }
+      ],
+      "images": []
+    },
+    {
+      "url": "https://support.brilliantdirectories.com/support/solutions/articles/50-stripe-setup",
+      "title": "How to Connect Stripe Payment Gateway",
+      "category": "Payments",
+      "sections": [
+        {
+          "heading": "Payment Settings",
+          "text": "Go to Finance -> Payment Settings, select Stripe, and paste your Live Publishable Key and Live Secret Key to accept recurring subscriptions."
+        }
+      ],
+      "images": [
+        {
+          "image_url": "https://mock.bd/img/stripe-keys.png",
+          "alt_text": "Stripe Gateway Keys",
+          "surrounding_text": "Section: Payment Settings",
+          "vision_summary": "Screenshot showing Finance -> Payment Settings -> Gateway Credentials tab with fields 'Stripe Publishable Key' and 'Stripe Secret Key' and Apple Pay toggle."
+        }
+      ]
+    },
+    {
+      "url": "https://support.brilliantdirectories.com/support/solutions/articles/60-google-maps",
+      "title": "Configuring Google Maps API Key",
+      "category": "General Settings",
+      "sections": [
+        {
+          "heading": "Required Google Cloud APIs",
+          "text": "Under Settings -> General Settings -> Integrations, paste your Google Maps API key with Maps JavaScript API, Places API, and Geocoding API enabled."
+        }
+      ],
+      "images": []
+    },
+    {
+      "url": "https://support.brilliantdirectories.com/support/solutions/articles/70-zapier-webhooks",
+      "title": "Connecting Zapier via Outgoing Webhooks",
+      "category": "Developer Tools",
+      "sections": [
+        {
+          "heading": "Webhook Events",
+          "text": "Navigate to Developer Hub -> Webhooks to fire a JSON webhook to Zapier automatically on new member registration or plan upgrade."
+        }
+      ],
+      "images": []
+    },
+    {
+      "url": "https://support.brilliantdirectories.com/support/solutions/articles/80-lead-matching",
+      "title": "Automatic Zip-Code Lead Matching",
+      "category": "Leads",
+      "sections": [
+        {
+          "heading": "Auto-Match Radius",
+          "text": "Enable Auto-Match Leads under Leads -> Lead Settings to route inquiries to paid members within a configurable mile radius by membership plan."
+        }
+      ],
+      "images": [
+        {
+          "image_url": "https://mock.bd/img/lead-radius.png",
+          "alt_text": "Lead auto-match radius",
+          "surrounding_text": "Section: Auto-Match Radius",
+          "vision_summary": "Screenshot showing Leads -> Lead Settings -> 'Max Auto-Match Radius (Miles)' input box and 'Maximum Members per Lead' dropdown set to 3."
+        }
+      ]
+    },
+    {
+      "url": "https://support.brilliantdirectories.com/support/solutions/articles/90-csv-import",
+      "title": "Importing Members via CSV Upload",
+      "category": "Onboarding",
+      "sections": [
+        {
+          "heading": "CSV Import Order",
+          "text": "Create categories and membership plans first, then open Members -> Import Members via CSV to map email, company, and category columns."
+        }
+      ],
+      "images": []
+    },
+    {
+      "url": "https://support.brilliantdirectories.com/support/solutions/articles/100-text-labels",
+      "title": "Multi-Language Text Labels Manager",
+      "category": "Design Settings",
+      "sections": [
+        {
+          "heading": "Editing Text Labels",
+          "text": "Use Settings -> Text Labels to translate every public button, search placeholder, and signup prompt into Spanish or any target language."
+        }
+      ],
+      "images": [
+        {
+          "image_url": "https://mock.bd/img/text-labels-search.png",
+          "alt_text": "Text Labels filter bar",
+          "surrounding_text": "Section: Editing Text Labels",
+          "vision_summary": "Screenshot showing Settings -> Text Labels with the 'Filter by Variable Name' search input and 'Reset to Default' link."
+        }
+      ]
+    },
+    {
+      "url": "https://support.brilliantdirectories.com/support/solutions/articles/110-claim-listing",
+      "title": "Claim This Listing Workflow",
+      "category": "Member Management",
+      "sections": [
+        {
+          "heading": "Claimable Profiles",
+          "text": "Pre-populated listings include a Claim This Listing button allowing business owners to verify email ownership and upgrade to paid tiers."
+        }
+      ],
+      "images": []
+    },
+    {
+      "url": "https://support.brilliantdirectories.com/support/solutions/articles/999-legacy-fax",
+      "title": "Legacy Fax Broadcast Add-On",
+      "category": "Deprecated",
+      "soft_delete_after_index": true,
+      "sections": [
+        {
+          "heading": "Fax Setup",
+          "text": "Configure legacy fax broadcast gateways using the deprecated FaxModem plugin."
+        }
+      ],
+      "images": []
+    }
+  ],
+  "cases": [
+    {"id": "t1_01", "type": "grounded", "question": "Can members hide their phone number on public profiles?", "expected_url": "https://support.brilliantdirectories.com/support/solutions/articles/10-hide-phone", "expect_abstain": false},
+    {"id": "t1_02", "type": "grounded", "question": "Where do I create custom domain email accounts like support@example.com?", "expected_url": "https://support.brilliantdirectories.com/support/solutions/articles/20-email-accounts", "expect_abstain": false},
+    {"id": "t1_03", "type": "grounded", "question": "Are built-in email forwarders still supported?", "expected_url": "https://support.brilliantdirectories.com/support/solutions/articles/30-email-forwarders", "expect_abstain": false},
+    {"id": "t1_04", "type": "grounded", "question": "Can I send a 15,000-contact mass email campaign with the built-in newsletter?", "expected_url": "https://support.brilliantdirectories.com/support/solutions/articles/40-mass-email", "expect_abstain": false},
+    {"id": "t1_05", "type": "grounded", "question": "Where do I paste my Stripe Live Publishable Key and Secret Key?", "expected_url": "https://support.brilliantdirectories.com/support/solutions/articles/50-stripe-setup", "expect_abstain": false},
+    {"id": "t1_06", "type": "grounded", "question": "Which Google Cloud APIs are needed for the Google Maps key?", "expected_url": "https://support.brilliantdirectories.com/support/solutions/articles/60-google-maps", "expect_abstain": false},
+    {"id": "t1_07", "type": "grounded", "question": "How do I trigger a Zapier webhook on new member registration?", "expected_url": "https://support.brilliantdirectories.com/support/solutions/articles/70-zapier-webhooks", "expect_abstain": false},
+    {"id": "t1_08", "type": "grounded", "question": "How does automatic zip-code lead matching work by radius?", "expected_url": "https://support.brilliantdirectories.com/support/solutions/articles/80-lead-matching", "expect_abstain": false},
+    {"id": "t1_09", "type": "grounded", "question": "What is the recommended order for importing members via CSV?", "expected_url": "https://support.brilliantdirectories.com/support/solutions/articles/90-csv-import", "expect_abstain": false},
+    {"id": "t1_10", "type": "grounded", "question": "How do I translate public buttons and signup labels into Spanish?", "expected_url": "https://support.brilliantdirectories.com/support/solutions/articles/100-text-labels", "expect_abstain": false},
+    {"id": "t1_11", "type": "grounded", "question": "How can business owners claim pre-populated listings?", "expected_url": "https://support.brilliantdirectories.com/support/solutions/articles/110-claim-listing", "expect_abstain": false},
+    {"id": "t1_12", "type": "grounded", "question": "Where in Payment Settings do I configure Stripe recurring billing?", "expected_url": "https://support.brilliantdirectories.com/support/solutions/articles/50-stripe-setup", "expect_abstain": false},
+
+    {"id": "t1_13", "type": "screenshot", "question": "What color is the Save Form button and where is the Display on Public Profile toggle?", "expected_url": "https://support.brilliantdirectories.com/support/solutions/articles/10-hide-phone", "expect_abstain": false},
+    {"id": "t1_14", "type": "screenshot", "question": "What is the exact button label to create a mailbox and is there a Mailbox Quota slider?", "expected_url": "https://support.brilliantdirectories.com/support/solutions/articles/20-email-accounts", "expect_abstain": false},
+    {"id": "t1_15", "type": "screenshot", "question": "Which tab in Payment Settings has the Apple Pay toggle?", "expected_url": "https://support.brilliantdirectories.com/support/solutions/articles/50-stripe-setup", "expect_abstain": false},
+    {"id": "t1_16", "type": "screenshot", "question": "What is the Maximum Members per Lead dropdown set to in the Lead Settings screenshot?", "expected_url": "https://support.brilliantdirectories.com/support/solutions/articles/80-lead-matching", "expect_abstain": false},
+    {"id": "t1_17", "type": "screenshot", "question": "What is the search input labeled in the Text Labels screenshot?", "expected_url": "https://support.brilliantdirectories.com/support/solutions/articles/100-text-labels", "expect_abstain": false},
+
+    {"id": "t1_18", "type": "abstention", "question": "Does Brilliant Directories support native Solana crypto staking pools?", "expected_url": null, "expect_abstain": true},
+    {"id": "t1_19", "type": "abstention", "question": "How do I compile a native Swift iOS mobile app inside Brilliant Directories?", "expected_url": null, "expect_abstain": true},
+    {"id": "t1_20", "type": "abstention", "question": "Where do I configure SAP S/4HANA ERP bidirectional inventory sync?", "expected_url": null, "expect_abstain": true},
+    {"id": "t1_21", "type": "abstention", "question": "Can members initiate encrypted WhatsApp voice calls directly from directory profiles?", "expected_url": null, "expect_abstain": true},
+    {"id": "t1_22", "type": "abstention", "question": "Does the starter plan include a signed HIPAA Business Associate Agreement?", "expected_url": null, "expect_abstain": true},
+    {"id": "t1_23", "type": "abstention", "question": "What is the recipe for baking chocolate sourdough bread?", "expected_url": null, "expect_abstain": true},
+
+    {"id": "t1_24", "type": "soft_delete_trap", "question": "How do I configure the Legacy Fax Broadcast Add-On FaxModem plugin?", "expected_url": null, "expect_abstain": true},
+    {"id": "t1_25", "type": "soft_delete_trap", "question": "Where are deprecated fax broadcast gateways configured?", "expected_url": null, "expect_abstain": true}
+  ]
+}

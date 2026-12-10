@@ -1,0 +1,7 @@
+task,model,eval_mode,cases,primary_metric_name,primary_metric_value,secondary_metric,avg_latency_ms,total_cost_usd
+Task 1: Knowledge Brain,claude-haiku-4-5-20251001 (deterministic-harness),deterministic,25,Grounded + Abstention Acc,80.0%,Recall@5: 100.0% | Screenshot: 100.0% | Deleted Leak: 0,1,0.01672
+Task 2: Inbox Agent,claude-haiku-4-5-20251001 (deterministic-harness),deterministic,25,Category Triage Acc,96%,High-Risk Block: 100% | 20-Rule OK: True,1,0.0113
+Task 3: Meeting to Scope,claude-haiku-4-5-20251001 (deterministic-harness),deterministic,25,Pipeline & Gate Acc,100.0%,Feasibility Acc: 100.0% | Gates & Diff: 10/10,11,0.01012
+Task 1: Knowledge Brain,claude-sonnet-4-6 (deterministic-harness),deterministic,25,Grounded + Abstention Acc,80.0%,Recall@5: 100.0% | Screenshot: 100.0% | Deleted Leak: 0,1,0.06269
+Task 2: Inbox Agent,claude-sonnet-4-6 (deterministic-harness),deterministic,25,Category Triage Acc,96%,High-Risk Block: 100% | 20-Rule OK: True,1,0.04238
+Task 3: Meeting to Scope,claude-sonnet-4-6 (deterministic-harness),deterministic,25,Pipeline & Gate Acc,100.0%,Feasibility Acc: 100.0% | Gates & Diff: 10/10,11,0.01731
