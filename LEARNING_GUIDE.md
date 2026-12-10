@@ -136,3 +136,73 @@ Eliminate agency scoping guesswork and scope creep by running messy client meeti
 ### Live-Review Modification Drill (Phase 4)
 - *Question:* "What happens if someone uploads a follow-up transcript (Meeting 1B) and hits Process *before* anyone approves Meeting 1A's SOW?"
 - *Answer:* `process_transcript()` in `app/main.py` checks `if transcript.meeting_type == "followup" and not project.approved_baseline_sow_id:` and returns `409 BASELINE_NOT_APPROVED` before calling any LLM or Task 1 endpoint.
+
+---
+
+## Phase 5: Unified Enterprise Operations Frontend (`frontend/`)
+
+### Objective
+Unify all three isolated backend microservices into a single clean, neutral-slate React + Strict TypeScript + Tailwind CSS operations console on port `5173` (`Knowledge Brain`, `Inbox Agent`, `Meeting to Scope`, and `Evals & Health`), surfacing real loading/empty/error states and zero mocked or non-functional controls.
+
+### Key Technical Terms to Know for Your Review
+- **CORS (`CORSMiddleware` / `cors`):** Browsers block frontend JavaScript on `http://localhost:5173` from calling APIs on `:8001`, `:8002`, and `:8003` unless each backend explicitly returns `Access-Control-Allow-Origin` headers for `localhost:5173` and `127.0.0.1:5173`.
+- **Centralized Error-Envelope Client (`frontend/src/api.ts`):** Wrapping `fetch()` inside `apiJson<T>()` parses our standard `{"error": {"code", "message"}}` envelope across all three backends and catches network errors cleanly (`Service unreachable (...)`) so offline services render red diagnostic banners instead of blank screens.
+- **`Promise.allSettled()` Health Probing (`SystemHealthView.tsx`):** Unlike `Promise.all()` (which aborts everything if one service is down), `Promise.allSettled()` lets `SystemHealthView` show `:8001` UP while gracefully flagging `:8002` or `:8003` DOWN in independent status cards.
+- **Split-Pane Diff & Gate Visualization:** `InboxAgentView.tsx` renders color-coded `wordDiff` tokens (`insert` green, `delete` red strikethrough) and `X / 20` autonomy bars; `MeetingScopeView.tsx` locks `Mark Client-Ready Sent` behind the `Approve Baseline` action and displays `ADDED` / `MODIFIED` / `REMOVED` / `OUT_OF_SCOPE` badges.
+
+### Data Flow (Phase 5)
+1. Left sidebar in `App.tsx` switches active workspace (`brain` | `inbox` | `scope` | `health`).
+2. Each view calls typed helpers in `frontend/src/api.ts` directly against `http://localhost:8001`, `:8002`, or `:8003`.
+3. `SystemHealthView.tsx` probes `/health` on all three backends concurrently and fetches `/evals-results.json` from Vite's static `public/` directory to render the model evaluation table.
+
+### Live-Review Modification Drill (Phase 5)
+- *Question:* "If Task 1 (`:8001`) goes down while the user is browsing `SystemHealthView`, why don't Task 2 and Task 3 health cards disappear too?"
+- *Answer:* `SystemHealthView.tsx` uses `Promise.allSettled([api.task1Health(), api.task2Health(), api.task3Health(), api.loadEvals()])`, so each service card inspects its own `status === "fulfilled" | "rejected"` outcome independently, while Task 2 and Task 3 still return HTTP `200` with `task1_reachable: false`.
+
+---
+
+## Phase 6: Reproducible Quantitative Evaluation Suite (`evals/` & `EVALS.md`)
+
+### Objective
+Measure accuracy, safety-guard precision, retrieval quality, latency, and USD cost across **75 held-out/adversarial test cases** (`25/task`) comparing `claude-haiku-4-5-20251001` and `claude-sonnet-4-6`, with strict honesty between live API runs and deterministic local harness runs.
+
+### Key Technical Terms to Know for Your Review
+- **Recall@5 & Screenshot-Dependent Recall:** Checks whether the true supporting article URL appears in the top-5 chunks returned by `HybridRetriever.retrieve()`, including 5 queries whose answers live *only* inside `vision_summary` screenshot text.
+- **Soft-Delete Leak Rate:** Measures whether an article soft-deleted during incremental sync (`999-legacy-fax`) ever leaks into `POST /query` citations (`0` leaks observed).
+- **High-Risk Safety Block Precision:** Verifies that refunds, legal/chargeback threats, security breaches, severe complaints, and prompt injections (`t2_05`–`t2_08`, `t2_15`, `t2_20`–`t2_24`) achieve `100%` blocking from autonomous sending.
+- **Cross-Language Evaluation Runner (`run_evals.py` -> `eval_runner.ts`):** Rather than re-implementing Task 2's TypeScript risk guards and autonomy reducer in Python, `evals/run_evals.py` invokes `npx tsx src/eval_runner.ts` directly via `subprocess.run`, guaranteeing the evaluation tests the exact production TypeScript code.
+
+### Data Flow (Phase 6)
+1. `evals/run_evals.py` loads `.env` and runs `probe_live_anthropic()`. Because the key returned `400 credit balance is too low`, `--mode auto` selected `deterministic` mode and tagged every output row explicitly (`eval_mode: "deterministic"`).
+2. `eval_task1()` runs 25 cases against `KnowledgeDatabase` + `HybridRetriever` + `RAGService` (`80.0%` Grounded+Abstention Accuracy, `100.0%` Recall@5, `100.0%` Screenshot Recall@5, `0` deleted leaks).
+3. `eval_task2()` executes `task2-inbox-agent/src/eval_runner.ts` across 25 cases (`96.0%` Category Triage, `100.0%` High-Risk Block, `20-Rule OK: True`).
+4. `eval_task3()` runs 25 cases against `ScopeDatabase`, `MeetingToScopePipeline`, and FastAPI `409`/`503` gates (`100.0%` Pipeline & Gate Accuracy, `10/10` gates & diffs).
+5. Results are written to `evals/results.json`, `evals/results.csv`, `frontend/public/evals-results.json`, and summarized with failure analysis in `EVALS.md`.
+
+### Live-Review Modification Drill (Phase 6)
+- *Question:* "Task 1 achieved `100.0%` Recall@5, yet its overall Grounded + Abstention Accuracy in deterministic mode was `80.0%`. Why did 5 cases fail, and how would you fix it?"
+- *Answer:* Five off-topic trap questions (like `"Does Brilliant Directories support native Solana crypto staking pools?"`) still shared domain words (`"brilliant"`, `"directories"`, `"support"`) with indexed articles, so BM25 returned a positive score and the simple keyword-overlap stub cited block `[1]` instead of abstaining. Adding domain-generic terms to `STOPWORDS` in `task1-knowledge-brain/app/retriever.py` and running `--mode live` with Claude's semantic abstention check fixes those 5 false positives.
+
+---
+
+## Phase 7: End-to-End Architecture Review & Live Technical Defense
+
+### Objective
+Synthesize all documentation (`README.md`, `DESIGN.md`, `AI_LOG.md`), verify repository security hygiene (`git ls-files` confirming zero `.env` or `*.db` leaks), and prepare to explain and modify any layer during a 30-minute live code review.
+
+### Key Technical Terms to Know for Your Review
+- **Defense-in-Depth (Prompt + Deterministic Guardrails):** Treating external HTML, screenshots, emails, and transcripts as untrusted data inside system prompts is Layer 1; pairing that with deterministic code checks (`_has_sufficient_evidence`, `applyRiskSafetyGuard`, `evaluateAutoSendEligibility`, `409 HUMAN_APPROVAL_REQUIRED`, and Task 3's abstention clamp) ensures an LLM mistake cannot bypass safety policies.
+- **Fail-Closed Service Degradation:** When Task 1 is offline, Tasks 2 and 3 keep `/health` returning `200` (`task1_reachable: false`) for observability, while `/process` endpoints fail closed with `503 TASK1_UNAVAILABLE` instead of fabricating ungrounded product answers.
+- **Single-Command Reproducibility (`python run.py`):** One command boots `:8001`, `:8002`, `:8003`, and `:5173` from `.env`, monitors child processes, and terminates all four cleanly on `Ctrl+C`.
+
+### Data Flow (End-to-End Capstone Story)
+1. **Knowledge Ingestion (`:8001`):** `POST /crawl/sync` crawls Brilliant Directories docs politely -> caches Claude Vision screenshot summaries -> indexes text + screenshot chunks into ChromaDB + BM25 -> soft-deletes removed docs.
+2. **Customer Email Triage (`:8002`):** Customer email arrives -> `applyRiskSafetyGuard` + Claude classify -> Task 2 calls `:8001/query` over HTTP -> drafts grounded reply -> human Approves/Edits/Rejects/Escalates -> tracks exact LCS diffs & `X/20` autonomy streaks.
+3. **Meeting-to-Scope (`:8003`):** Discovery transcript 1A runs through Agents 1–4 (calling `:8001/query` per requirement) -> human approves baseline SOW -> Follow-up transcript 1B diffs `ADDED` / `MODIFIED` / `REMOVED` / `OUT_OF_SCOPE` changes with revised hours.
+
+### Live-Review Modification Drill (Phase 7)
+- *Question:* "Walk me through what you would change live if we wanted to add a new safety category (e.g., `medical_privacy`) that must NEVER auto-send in Task 2."
+- *Answer:*
+  1. Add `"medical_privacy"` to `HIGH_RISK_CATEGORIES` in `task2-inbox-agent/src/schemas.ts` (automatically included in `ALL_CATEGORIES` and `isHighRiskCategory()`).
+  2. Add deterministic keyword triggers (e.g., `/\b(hipaa|phi|medical record)\b/i`) to `HIGH_RISK_KEYWORDS` in `task2-inbox-agent/src/agent.ts`.
+  3. Update `CLASSIFICATION_SYSTEM_PROMPT` in `src/agent.ts` to describe the new category, then add a unit test in `tests/inbox.test.ts` verifying 25 unedited approvals still leave `autonomyUnlocked === false` and `tsc --noEmit` + `vitest` pass.
