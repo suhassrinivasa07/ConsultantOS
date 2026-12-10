@@ -1,0 +1,5 @@
+[00:00:15] Alex (Agency Consultant): Hello Claire and Lukas, let's capture the requirements for LegalLink Referral Network.
+[00:00:40] Claire (Product Lead): We're pre-populating 800 law firm profiles across Europe and want attorneys to find their firm and go through a "Claim This Listing" workflow to verify ownership and upgrade to paid plans.
+[00:01:18] Lukas (Compliance Officer): Each attorney profile should also let verified lawyers embed an introductory YouTube video and let visitors search firms by city/location using Google Maps autocomplete.
+[00:01:52] Claire (Product Lead): On the privacy side, because we operate in the EU, we need strict GDPR cookie consent banners, clear profile deletion workflows, and an explicit checkbox capturing marketing consent on signup forms.
+[00:02:26] Lukas (Compliance Officer): Finally, we mentioned "automated conflict-of-interest checking" internally, though we haven't defined whether that just means a disclaimer checkbox or cross-referencing client names against an external legal database—let's flag that for clarification before quoting hours.

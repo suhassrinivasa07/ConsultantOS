@@ -110,3 +110,29 @@ Build a strictly typed TypeScript service (`strict: true`, `noUncheckedIndexedAc
 ### Live-Review Modification Drill (Phase 3)
 - *Question:* "What happens if Task 1 (`:8001`) crashes while Task 2 (`:8002`) is processing an email?"
 - *Answer:* `HttpTask1Client` catches the network/timeout error and throws `Task1UnavailableError(503)`, which Express maps to `503` with `{"error": {"code": "TASK1_UNAVAILABLE", ...}}`. Task 2 never falls back to guessing product answers without Task 1, and `/health` gracefully stays `200 OK` reporting `task1_reachable: false`.
+
+---
+
+## Phase 4: Task 3 — Multi-Agent Meeting-to-Scope System & 4 Role-Played Transcripts
+
+### Objective
+Eliminate agency scoping guesswork and scope creep by running messy client meeting transcripts through **4 single-responsibility, Pydantic-validated agents**, checking every requirement against **Task 1 over HTTP**, enforcing a **Human Approval Gate**, and diffing follow-up meetings against a **human-approved baseline**.
+
+### Key Technical Terms to Know for Your Review
+- **Single-Responsibility Multi-Agent Pipeline:** Splitting extraction (Agent 1), product feasibility lookup (Agent 2), estimation/SOW structure (Agent 3), and proposal/diff generation (Agent 4) into separate schema-validated stages prevents one giant prompt from hallucinating features or inflating quotes for built-in settings.
+- **Preventing Inflated Custom-Dev Quotes:** Agent 2 calls Task 1 (`:8001/query`) for *every* requirement to classify it (`BUILT_IN_SETTING`, `PARTIAL_FEATURE`, `CUSTOM_DEV_REQUIRED`, `NEEDS_CLARIFICATION`). If Task 1 abstains, an anti-hallucination guard forbids Agent 2 from outputting `BUILT_IN_SETTING`. Agent 3 then quotes small configuration hours (`0.5–3h`) for built-in settings.
+- **Human Approval Gate (`409 HUMAN_APPROVAL_REQUIRED`):** Draft SOWs start as `status = 'draft'`. Attempting to mark an unapproved SOW as `client_ready_sent` fails with HTTP `409`. Only `POST /projects/{id}/sows/{sow_id}/approve` advances the SOW to `approved` and records it as the project's `approved_baseline_sow_id`.
+- **Baseline Scope Diffing & Scope Creep Detection:** Processing a `followup` transcript is blocked (`409 BASELINE_NOT_APPROVED`) until a baseline SOW is human-approved. Agent 4 compares follow-up requirements against that baseline to classify `ADDED`, `MODIFIED`, `REMOVED`, and `OUT_OF_SCOPE` (scope creep) items with exact `hours_delta_likely`.
+
+### Data Flow (Phase 4)
+1. `POST /projects/{id}/transcripts` parses speaker/timestamp turns via `chunk_transcript()` and saves `transcripts`.
+2. `POST /projects/{id}/process` runs `MeetingToScopePipeline.run()`:
+   - **Agent 1 (`TranscriptAnalystAgent`):** Extracts `requirements`, `ambiguities`, `open_questions`.
+   - **Agent 2 (`ProductFeasibilityAgent`):** Calls `HttpTask1Client.query_knowledge()` (`:8001/query`) per requirement and classifies feasibility with Task 1 citations.
+   - **Agent 3 (`ScopeEstimationAgent`):** Builds `ScopeOfWorkDoc` + task-level `low`/`likely`/`high` hour estimates.
+   - **Agent 4 (`ProposalAndDiffAgent`):** Generates `ProposalDoc` and (when `meeting_type == 'followup'`) compares against `approved_baseline` to emit `ChangeDiffReport`.
+3. `ScopeDatabase.save_sow_bundle()` persists `sow_versions`, `task_estimates`, `proposals`, and `change_diffs` in SQLite.
+
+### Live-Review Modification Drill (Phase 4)
+- *Question:* "What happens if someone uploads a follow-up transcript (Meeting 1B) and hits Process *before* anyone approves Meeting 1A's SOW?"
+- *Answer:* `process_transcript()` in `app/main.py` checks `if transcript.meeting_type == "followup" and not project.approved_baseline_sow_id:` and returns `409 BASELINE_NOT_APPROVED` before calling any LLM or Task 1 endpoint.

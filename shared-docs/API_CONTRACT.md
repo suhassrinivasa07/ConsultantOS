@@ -264,8 +264,15 @@ Task 2 communicates with Task 1 **exclusively via HTTP** using `TASK1_API_URL` (
 
 ---
 
-## 5. Health Contract for Task 3
+## 5. Task 3 REST API Contract (`http://localhost:8003`)
 
-`task3-meeting-to-scope` (`:8003`) MUST implement:
-- `GET /health` returning `200 OK` with `{ "status": "ok", "service": "task3-meeting-to-scope", "task1_reachable": true|false, "timestamp": "..." }`.
-- Full endpoint schemas for Task 3 will be appended to this document in **Phase 4**.
+Task 3 communicates with Task 1 **exclusively via HTTP** (`TASK1_API_URL`) and exposes OpenAPI docs at `/docs`.
+
+- **`GET /health`**: Returns `{ status: "ok", service: "task3-meeting-to-scope", task1_reachable, task1_error, stats: { total_projects, total_transcripts, total_sows, approved_sows, change_diffs }, timestamp }`.
+- **`POST /transcripts/seed-samples`**: Seeds the 3 sample projects and 4 role-played meeting transcripts (idempotent).
+- **`GET /projects`** & **`POST /projects`**: List or create client projects.
+- **`GET /projects/{project_id}`**: Returns `{ project, transcripts, sows, change_diffs }`.
+- **`POST /projects/{project_id}/transcripts`**: Uploads `{ title, meeting_type: "discovery" | "followup", raw_text }`, chunking speakers/timestamps automatically.
+- **`POST /projects/{project_id}/process`**: Executes the 4-agent pipeline (`{ transcript_id, model? }`) -> Agent 1 (Transcript Analyst) -> Agent 2 (Product Feasibility via Task 1 `POST /query`) -> Agent 3 (SOW + low/likely/high hour estimates) -> Agent 4 (Proposal + baseline Change Diff if `followup`). Rejects `followup` with `409 BASELINE_NOT_APPROVED` if no human-approved baseline SOW exists.
+- **`POST /projects/{project_id}/sows/{sow_id}/approve`**: Human Approval Gate (`{ approver_name, notes? }`), locking the SOW as `approved` and updating `approved_baseline_sow_id`.
+- **`POST /projects/{project_id}/sows/{sow_id}/send`**: Marks SOW `client_ready_sent`. Rejects `draft` SOWs with `409 HUMAN_APPROVAL_REQUIRED`.

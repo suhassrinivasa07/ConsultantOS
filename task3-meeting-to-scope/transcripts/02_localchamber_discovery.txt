@@ -1,0 +1,6 @@
+[00:00:12] Priya (Agency Consultant): Hi Marcus and Elena, thanks for walking us through the Metro Chamber of Commerce migration. What are your main goals for the new directory?
+[00:00:35] Marcus (Chamber Director): We're migrating 600 existing local businesses out of spreadsheets into Brilliant Directories. We need a clean CSV import covering business names, categories, sub-categories, and membership tiers.
+[00:01:10] Elena (Finance Lead): On payments, we want to connect Stripe for recurring annual dues across two tiers: Community Member ($150/year) and Gold Sponsor ($450/year), plus automated renewal invoices and receipts.
+[00:01:48] Marcus (Chamber Director): We also send a weekly chamber digest to around 12,000 subscribers. Can we send a 12,000-recipient mass email campaign directly through Brilliant Directories' built-in newsletter tool, or do we need an external SMTP/ESP integration?
+[00:02:25] Priya (Agency Consultant): Great question — we'll verify exact built-in email limits against the Brilliant Directories Knowledge Brain. Anything else custom?
+[00:02:45] Elena (Finance Lead): Yes, our members also log into a separate legacy event-ticketing portal on WordPress. We'd like Single Sign-On (SSO) so logging into Brilliant Directories automatically authenticates them into the WordPress portal via JWT token exchange.
